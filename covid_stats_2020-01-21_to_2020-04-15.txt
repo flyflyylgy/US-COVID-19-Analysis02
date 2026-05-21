@@ -1,0 +1,61 @@
+全国统计数据 (2020/1/21 - 2020/4/15):
+确诊总人数: 7573773
+死亡总人数: 278871
+
+各州统计数据:
+州名	确诊人数	死亡人数
+Alabama	44904	1098
+Alaska	4123	76
+Arizona	48236	1329
+Arkansas	20548	364
+California	335769	8703
+Colorado	106511	3448
+Connecticut	147313	5802
+Delaware	18531	399
+District of Columbia	23613	555
+Florida	269325	5560
+Georgia	167082	5941
+Guam	7190	77
+Hawaii	7698	86
+Idaho	20729	345
+Illinois	264070	7846
+Indiana	98238	3643
+Iowa	20807	442
+Kansas	17597	650
+Kentucky	25005	1159
+Louisiana	271114	10836
+Maine	10356	227
+Maryland	94126	2352
+Massachusetts	304895	7757
+Michigan	330605	16417
+Minnesota	22473	721
+Mississippi	37700	1098
+Missouri	55174	1381
+Montana	6151	100
+Nebraska	10401	213
+Nevada	41269	1299
+New Hampshire	14072	262
+New Jersey	804900	24843
+New Mexico	15499	288
+New York	2744692	132444
+North Carolina	59949	962
+North Dakota	4558	89
+Northern Mariana Islands	154	24
+Ohio	89336	3082
+Oklahoma	26216	1174
+Oregon	23252	705
+Pennsylvania	270784	5525
+Puerto Rico	10501	478
+Rhode Island	28664	639
+South Carolina	45074	1056
+South Dakota	8005	89
+Tennessee	76101	1272
+Texas	173082	3413
+Utah	33163	214
+Vermont	10752	434
+Virgin Islands	899	10
+Virginia	64392	1470
+Washington	175821	8674
+West Virginia	7695	80
+Wisconsin	49940	1716
+Wyoming	4719	4

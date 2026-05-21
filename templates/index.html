@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>美国疫情实时数据看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --danger-color: #e74c3c;
+            --success-color: #2ecc71;
+            --warning-color: #f39c12;
+            --text-primary: #2c3e50;
+            --text-secondary: #7f8c8d;
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --border-color: #ecf0f1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+        }
+
+        .panel {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .panel:hover {
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel-header {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .chart-container {
+            height: 400px;
+            width: 100%;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .stat-card {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card.cases {
+            border-left: 5px solid var(--primary-color);
+        }
+
+        .stat-card.deaths {
+            border-left: 5px solid var(--danger-color);
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 15px 0;
+            color: var(--text-primary);
+            transition: all 0.5s ease;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .stat-time {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+
+        .rank-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95rem;
+        }
+
+        .rank-table th,
+        .rank-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .rank-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .rank-table tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        .rank-table tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        .trend-up {
+            color: var(--danger-color);
+            font-weight: 600;
+        }
+
+        .trend-down {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+
+        .trend-neutral {
+            color: var(--text-secondary);
+        }
+
+        .update-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--danger-color);
+            margin-left: 8px;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        .updated-value {
+            animation: pulse 1s;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .footer {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .highlight {
+            background-color: rgba(255, 235, 59, 0.2);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .panel {
+                grid-column: span 1 !important;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .panel {
+                padding: 15px;
+            }
+
+            .stat-card {
+                padding: 15px;
+            }
+
+            .stat-value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>美国疫情实时数据看板</h1>
+        </header>
+
+        <div class="dashboard">
+            <!-- 全国统计数据 -->
+            <div class="stats-grid" style="grid-column: span 12;">
+                <div class="stat-card cases">
+                    <div class="panel-header">
+                        全国累计确诊人数
+                        <span id="cases-indicator" class="update-indicator"></span>
+                    </div>
+                    <div class="stat-value" id="national-cases">0</div>
+                    <div class="stat-label">确诊病例</div>
+                    <div class="stat-time">最后更新: <span id="national-cases-time">--</span></div>
+                </div>
+                <div class="stat-card deaths">
+                    <div class="panel-header">
+                        全国累计死亡人数
+                        <span id="deaths-indicator" class="update-indicator"></span>
+                    </div>
+                    <div class="stat-value" id="national-deaths">0</div>
+                    <div class="stat-label">死亡病例</div>
+                    <div class="stat-time">最后更新: <span id="national-deaths-time">--</span></div>
+                </div>
+            </div>
+
+            <!-- 确诊TOP10 -->
+            <div class="panel" style="grid-column: span 6;">
+                <div class="panel-header">
+                    确诊人数TOP10州
+                    <span id="cases-chart-indicator" class="update-indicator"></span>
+                </div>
+                <div id="casesChart" class="chart-container"></div>
+            </div>
+
+            <!-- 死亡TOP10 -->
+            <div class="panel" style="grid-column: span 6;">
+                <div class="panel-header">
+                    死亡人数TOP10州
+                    <span id="deaths-chart-indicator" class="update-indicator"></span>
+                </div>
+                <div id="deathsChart" class="chart-container"></div>
+            </div>
+
+            <!-- 确诊趋势 -->
+            <div class="panel" style="grid-column: span 6;">
+                <div class="panel-header">确诊趋势 (TOP4州)</div>
+                <div id="casesTrendChart" class="chart-container"></div>
+            </div>
+
+            <!-- 死亡趋势 -->
+            <div class="panel" style="grid-column: span 6;">
+                <div class="panel-header">死亡趋势 (TOP4州)</div>
+                <div id="deathsTrendChart" class="chart-container"></div>
+            </div>
+
+            <!-- 数据排名 -->
+            <div class="panel" style="grid-column: span 12;">
+                <div class="panel-header">
+                    各州疫情数据排名
+                    <span id="rank-indicator" class="update-indicator"></span>
+                </div>
+                <table class="rank-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>州</th>
+                            <th>确诊数</th>
+                            <th>死亡数</th>
+                            <th>确诊变化</th>
+                            <th>死亡变化</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rankTable">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">加载数据中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 页脚 -->
+            <div class="footer" style="grid-column: span 12;">
+                最后更新时间: <span id="updateTime">--</span> | 已更新 <span id="updateCount">0</span> 次
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化图表
+        const casesChart = echarts.init(document.getElementById('casesChart'));
+        const deathsChart = echarts.init(document.getElementById('deathsChart'));
+        const casesTrendChart = echarts.init(document.getElementById('casesTrendChart'));
+        const deathsTrendChart = echarts.init(document.getElementById('deathsTrendChart'));
+
+        // 状态变量
+        let previousData = null;
+        let updateCounter = 0;
+        let trendHistory = [];
+        const TOP_TREND_STATES = 4;
+        const MAX_TREND_HISTORY = 10;
+        let lastUpdateTime = null;
+
+        // 颜色配置
+        const chartColors = {
+            cases: ['#3498db', '#2980b9', '#1f6aa7'],
+            deaths: ['#e74c3c', '#c0392b', '#a62a1c'],
+            trend: ['#3498db', '#2ecc71', '#e74c3c', '#f39c12']
+        };
+
+        // 数据验证
+        function validateData(data) {
+            if (!data || typeof data !== 'object') {
+                console.error('无效数据: 数据为空或非对象');
+                return false;
+            }
+
+            if (!data.national || typeof data.national !== 'object') {
+                console.error('无效数据: 缺少全国数据');
+                return false;
+            }
+
+            if (!Array.isArray(data.top_cases) || !Array.isArray(data.top_deaths)) {
+                console.error('无效数据: 州数据不是数组');
+                return false;
+            }
+
+            return true;
+        }
+
+        // 更新全国统计数据
+        function updateNationalStats(national) {
+            const casesEl = document.getElementById('national-cases');
+            const deathsEl = document.getElementById('national-deaths');
+
+            // 检查是否有变化
+            const casesChanged = !previousData || national.total_cases !== previousData.national.total_cases;
+            const deathsChanged = !previousData || national.total_deaths !== previousData.national.total_deaths;
+
+            // 更新数值（带动画效果）
+            if (casesChanged) {
+                casesEl.textContent = national.total_cases.toLocaleString();
+                casesEl.classList.add('updated-value');
+                document.getElementById('cases-indicator').style.display = 'inline-block';
+                setTimeout(() => {
+                    casesEl.classList.remove('updated-value');
+                    document.getElementById('cases-indicator').style.display = 'none';
+                }, 1000);
+            }
+
+            if (deathsChanged) {
+                deathsEl.textContent = national.total_deaths.toLocaleString();
+                deathsEl.classList.add('updated-value');
+                document.getElementById('deaths-indicator').style.display = 'inline-block';
+                setTimeout(() => {
+                    deathsEl.classList.remove('updated-value');
+                    document.getElementById('deaths-indicator').style.display = 'none';
+                }, 1000);
+            }
+
+            document.getElementById('national-cases-time').textContent = national.updated_at || '--';
+            document.getElementById('national-deaths-time').textContent = national.updated_at || '--';
+        }
+
+        // 更新TOP10图表
+        function updateTopCharts(topCases, topDeaths) {
+            // 确诊TOP10图表
+            const validCases = topCases.filter(item => item && item.state && item.total_cases !== undefined)
+                                      .sort((a, b) => b.total_cases - a.total_cases)
+                                      .slice(0, 10);
+
+            if (validCases.length > 0) {
+                document.getElementById('cases-chart-indicator').style.display = 'inline-block';
+
+                casesChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: params => {
+                            const data = params[0].data;
+                            return `
+                                <strong>${params[0].name}</strong>
+<br/>
+                                确诊数: <span style="color:${chartColors.cases[0]}">${data.value.toLocaleString()}</span>
+
+                                ${data.change ? `<br/>变化: <span class="${data.change > 0 ? 'trend-up' : 'trend-down'}">${data.change > 0 ? '+' : ''}${data.change}</span>` : ''}
+                            `;
+                        }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: validCases.map(item => item.state),
+                        axisLabel: {
+                            rotate: 30,
+                            interval: 0,
+                            fontSize: 12,
+                            color: '#666'
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '确诊数',
+                        axisLine: { show: true },
+                        splitLine: { lineStyle: { type: 'dashed' } }
+                    },
+                    series: [{
+                        name: '确诊数',
+                        type: 'bar',
+                        barWidth: '60%',
+                        data: validCases.map(item => {
+                            const prevCase = previousData?.top_cases?.find(s => s.state === item.state);
+                            const change = prevCase ? item.total_cases - prevCase.total_cases : 0;
+
+                            return {
+                                value: item.total_cases,
+                                name: item.state,
+                                change: change
+                            };
+                        }),
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: chartColors.cases[0] },
+                                { offset: 1, color: chartColors.cases[1] }
+                            ]),
+                            borderRadius: [4, 4, 0, 0]
+                        },
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: params => {
+                                const data = params.data;
+                                return `${data.value.toLocaleString()}`;
+                            },
+                            color: chartColors.cases[0],
+                            fontWeight: 'bold'
+                        },
+                        emphasis: {
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowColor: 'rgba(52, 152, 219, 0.5)'
+                            }
+                        }
+                    }],
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '15%',
+                        containLabel: true
+                    }
+                });
+
+                setTimeout(() => {
+                    document.getElementById('cases-chart-indicator').style.display = 'none';
+                }, 1000);
+            }
+
+            // 死亡TOP10图表
+            const validDeaths = topDeaths.filter(item => item && item.state && item.total_deaths !== undefined)
+                                        .sort((a, b) => b.total_deaths - a.total_deaths)
+                                        .slice(0, 10);
+
+            if (validDeaths.length > 0) {
+                document.getElementById('deaths-chart-indicator').style.display = 'inline-block';
+
+                deathsChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: params => {
+                            const data = params[0].data;
+                            return `
+                                <strong>${params[0].name}</strong>
+<br/>
+                                死亡数: <span style="color:${chartColors.deaths[0]}">${data.value.toLocaleString()}</span>
+
+                                ${data.change ? `<br/>变化: <span class="${data.change > 0 ? 'trend-up' : 'trend-down'}">${data.change > 0 ? '+' : ''}${data.change}</span>` : ''}
+                            `;
+                        }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: validDeaths.map(item => item.state),
+                        axisLabel: {
+                            rotate: 30,
+                            interval: 0,
+                            fontSize: 12,
+                            color: '#666'
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '死亡数',
+                        axisLine: { show: true },
+                        splitLine: { lineStyle: { type: 'dashed' } }
+                    },
+                    series: [{
+                        name: '死亡数',
+                        type: 'bar',
+                        barWidth: '60%',
+                        data: validDeaths.map(item => {
+                            const prevDeath = previousData?.top_deaths?.find(s => s.state === item.state);
+                            const change = prevDeath ? item.total_deaths - prevDeath.total_deaths : 0;
+
+                            return {
+                                value: item.total_deaths,
+                                name: item.state,
+                                change: change
+                            };
+                        }),
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: chartColors.deaths[0] },
+                                { offset: 1, color: chartColors.deaths[1] }
+                            ]),
+                            borderRadius: [4, 4, 0, 0]
+                        },
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: params => {
+                                const data = params.data;
+                                return `${data.value.toLocaleString()}`;
+                            },
+                            color: chartColors.deaths[0],
+                            fontWeight: 'bold'
+                        },
+                        emphasis: {
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowColor: 'rgba(231, 76, 60, 0.5)'
+                            }
+                        }
+                    }],
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '15%',
+                        containLabel: true
+                    }
+                });
+
+                setTimeout(() => {
+                    document.getElementById('deaths-chart-indicator').style.display = 'none';
+                }, 1000);
+            }
+        }
+
+        // 更新趋势图表
+        function updateTrendCharts(topStates) {
+            if (!topStates || topStates.length === 0) return;
+
+            // 更新历史数据
+            const now = new Date();
+            trendHistory.push({
+                timestamp: now,
+                data: topStates
+            });
+
+            // 保留最近MAX_TREND_HISTORY个时间点的数据
+            if (trendHistory.length > MAX_TREND_HISTORY) {
+                trendHistory.shift();
+            }
+
+            // 准备趋势数据
+            const prepareTrendSeries = (field) => {
+                return topStates.map(state => {
+                    const stateData = trendHistory
+                        .filter(record => record.data.some(s => s.state === state.state))
+                        .map(record => {
+                            const stateRecord = record.data.find(s => s.state === state.state);
+                            return {
+                                value: stateRecord ? stateRecord[field] : 0,
+                                name: record.timestamp.toLocaleTimeString()
+                            };
+                        });
+
+                    return {
+                        name: state.state,
+                        type: 'line',
+                        showSymbol: true,
+                        symbolSize: 8,
+                        lineStyle: { width: 3 },
+                        data: stateData
+                    };
+                });
+            };
+
+            // 更新确诊趋势图
+            casesTrendChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: params => {
+                        return params.map(p => {
+                            return `
+                                <strong>${p.seriesName}</strong>
+<br/>
+                                时间: ${p.name}<br/>
+                                确诊数: <span style="color:${chartColors.cases[0]}">${p.value.toLocaleString()}</span>
+
+                            `;
+                        }).join('<br/>');
+                    }
+                },
+                legend: {
+                    data: topStates.map(s => s.state),
+                    bottom: 10,
+                    selectedMode: 'multiple'
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: trendHistory.map(r => r.timestamp.toLocaleTimeString())
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '确诊数',
+                    axisLine: { show: true }
+                },
+                series: prepareTrendSeries('total_cases'),
+                color: chartColors.trend,
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '15%',
+                    containLabel: true
+                }
+            });
+
+            // 更新死亡趋势图
+            deathsTrendChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: params => {
+                        return params.map(p => {
+                            return `
+                                <strong>${p.seriesName}</strong>
+<br/>
+                                时间: ${p.name}<br/>
+                                死亡数: <span style="color:${chartColors.deaths[0]}">${p.value.toLocaleString()}</span>
+
+                            `;
+                        }).join('<br/>');
+                    }
+                },
+                legend: {
+                    data: topStates.map(s => s.state),
+                    bottom: 10,
+                    selectedMode: 'multiple'
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: trendHistory.map(r => r.timestamp.toLocaleTimeString())
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '死亡数',
+                    axisLine: { show: true }
+                },
+                series: prepareTrendSeries('total_deaths'),
+                color: chartColors.trend,
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '15%',
+                    containLabel: true
+                }
+            });
+        }
+
+        // 更新排名表
+        // 更新排名表 - 修复版本
+        function updateRankTable(topCases, topDeaths) {
+            if (!topCases || !topDeaths || topCases.length === 0 || topDeaths.length === 0) {
+                return;
+            }
+
+            // 1. 修复数据有效性检查（确保使用正确的排名字段）
+            const validCases = topCases
+                .filter(item => item && item.state && item.total_cases > 0)
+                .sort((a, b) => b.total_cases - a.total_cases)  // 按确诊数降序排序
+                .map((item, index) => ({ ...item, rank: index + 1 }));  // 重新计算排名
+
+            const validDeaths = topDeaths
+                .filter(item => item && item.state && item.total_deaths > 0);
+
+            // 2. 修复数据合并逻辑
+            const mergedData = validCases.map(caseItem => {
+                const deathItem = validDeaths.find(d => d.state === caseItem.state) || {};
+                return {
+                    state: caseItem.state,
+                    cases: caseItem.total_cases,
+                    deaths: deathItem.total_deaths || 0,
+                    rank: caseItem.rank  // 使用重新计算的排名
+                };
+            });
+
+            // 3. 修复变化量计算（添加NaN防护）
+            const tbody = document.getElementById('rankTable');
+            tbody.innerHTML = mergedData.slice(0, 10).map((item, index) => {
+                const prevCase = previousData?.top_cases?.find(s => s.state === item.state);
+                const prevDeath = previousData?.top_deaths?.find(s => s.state === item.state);
+
+                // 修复变化量计算
+                const caseChange = prevCase ? item.cases - prevCase.total_cases : null;
+                const deathChange = prevDeath ? item.deaths - prevDeath.total_deaths : null;
+
+                return `
+                    <tr ${index < 3 ? 'class="highlight"' : ''}>
+                        <td>${item.rank}</td>
+                        <td><strong>${item.state}</strong></td>
+                        <td>${item.cases.toLocaleString()}</td>
+                        <td>${item.deaths.toLocaleString()}</td>
+                        <td class="${getTrendClass(caseChange)}">
+                            ${formatChange(caseChange)}
+                        </td>
+                        <td class="${getTrendClass(deathChange)}">
+                            ${formatChange(deathChange)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // 修复辅助函数（添加NaN处理）
+            function formatChange(value) {
+                if (value === null || isNaN(value)) return '-';
+                return value > 0 ? `+${value}` : value;
+            }
+
+            function getTrendClass(value) {
+                if (value === null || isNaN(value)) return 'trend-neutral';
+                return value > 0 ? 'trend-up' : value < 0 ? 'trend-down' : 'trend-neutral';
+            }
+        }
+
+        // 更新仪表板
+        function updateDashboard(data) {
+            if (!validateData(data)) {
+                console.error('数据验证失败');
+                return;
+            }
+
+            updateCounter++;
+            document.getElementById('updateCount').textContent = updateCounter;
+            document.getElementById('updateTime').textContent = data.updated_at || new Date().toLocaleString();
+            lastUpdateTime = new Date();
+
+            // 更新全国数据
+            updateNationalStats(data.national);
+
+            // 更新TOP10图表
+            updateTopCharts(data.top_cases, data.top_deaths);
+
+            // 更新趋势数据
+            updateTrendCharts(data.top_cases.slice(0, TOP_TREND_STATES));
+
+            // 更新排名表
+            updateRankTable(data.top_cases, data.top_deaths);
+
+            // 保存当前数据用于下次比较
+            previousData = JSON.parse(JSON.stringify(data));
+        }
+
+                // 获取数据
+        function fetchData() {
+            fetch('/api/data')
+                .then(response => {
+                    if (!response.ok) throw new Error(`网络响应不正常: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    updateDashboard(data);
+                })
+                .catch(error => {
+                    console.error('获取数据失败:', error);
+                    showErrorMessage(error.message);
+                });
+        }
+
+        // 显示错误信息
+        function showErrorMessage(message) {
+            const errorHtml = `
+                <tr>
+                    <td colspan="6" style="text-align: center; color: var(--danger-color);">
+                        数据加载失败: ${message}<br/>
+                        将在5秒后重试...
+                    </td>
+                </tr>
+            `;
+            document.getElementById('rankTable').innerHTML = errorHtml;
+
+            // 5秒后重试
+            setTimeout(fetchData, 5000);
+        }
+
+        // 检查数据更新状态
+        function checkUpdateStatus() {
+            const now = new Date();
+            const updateTimeEl = document.getElementById('updateTime');
+
+            if (lastUpdateTime) {
+                const secondsSinceUpdate = Math.floor((now - lastUpdateTime) / 1000);
+
+                if (secondsSinceUpdate > 60) {
+                    updateTimeEl.style.color = 'var(--danger-color)';
+                    updateTimeEl.title = '数据更新可能已停止';
+                } else if (secondsSinceUpdate > 30) {
+                    updateTimeEl.style.color = 'var(--warning-color)';
+                    updateTimeEl.title = '数据更新延迟';
+                } else {
+                    updateTimeEl.style.color = '';
+                    updateTimeEl.title = '';
+                }
+            }
+        }
+
+        // 初始化页面
+        function initPage() {
+            // 设置图表自适应
+            window.addEventListener('resize', function() {
+                casesChart.resize();
+                deathsChart.resize();
+                casesTrendChart.resize();
+                deathsTrendChart.resize();
+            });
+
+            // 设置默认图表选项
+            const defaultChartOption = {
+                animationDuration: 1000,
+                animationEasing: 'cubicOut',
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '15%',
+                    containLabel: true
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'shadow'
+                    }
+                }
+            };
+
+            casesChart.setOption(defaultChartOption);
+            deathsChart.setOption(defaultChartOption);
+            casesTrendChart.setOption(defaultChartOption);
+            deathsTrendChart.setOption(defaultChartOption);
+
+            // 初始加载数据
+            fetchData();
+
+            // 每3秒刷新一次数据
+            setInterval(fetchData, 3000);
+
+            // 每秒检查更新状态
+            setInterval(checkUpdateStatus, 1000);
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', initPage);
+    </script>

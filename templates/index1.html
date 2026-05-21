@@ -1,0 +1,474 @@
+<script>
+    // 初始化图表
+    const casesChart = echarts.init(document.getElementById('casesChart'));
+    const deathsChart = echarts.init(document.getElementById('deathsChart'));
+    const casesTrendChart = echarts.init(document.getElementById('casesTrendChart'));
+    const deathsTrendChart = echarts.init(document.getElementById('deathsTrendChart'));
+
+    // 状态变量
+    let previousData = null;
+    let updateCounter = 0;
+    let trendHistory = [];
+    const TOP_TREND_STATES = 4;
+    const MAX_TREND_HISTORY = 10;
+    let lastUpdateTime = null;
+    let isFirstLoad = true;
+
+    // 颜色配置
+    const chartColors = {
+        cases: ['#3498db', '#2980b9', '#1f6aa7'],
+        deaths: ['#e74c3c', '#c0392b', '#a62a1c'],
+        trend: ['#3498db', '#2ecc71', '#e74c3c', '#f39c12'],
+        positive: '#e74c3c',
+        negative: '#2ecc71',
+        neutral: '#95a5a6'
+    };
+
+    // 增强的更新指示器
+    function createUpdateIndicator(type) {
+        const indicator = document.createElement('div');
+        indicator.className = `update-indicator ${type}`;
+
+        // 添加脉冲动画
+        indicator.style.animation = `pulse-${type} 1.5s infinite`;
+
+        // 添加动态样式
+        document.head.insertAdjacentHTML('beforeend', `
+            <style>
+                @keyframes pulse-${type} {
+                    0% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.2); opacity: 0.7; }
+                    100% { transform: scale(1); opacity: 1; }
+                }
+                .update-indicator.${type} {
+                    background-color: ${chartColors[type] || chartColors.primary};
+                    box-shadow: 0 0 5px ${chartColors[type] || chartColors.positive};
+
+                }
+            </style>
+        `);
+
+        return indicator;
+    }
+
+    // 数据流动画效果
+    function animateDataFlow(element, direction = 'up') {
+        const flow = document.createElement('div');
+        flow.className = `data-flow ${direction}`;
+        flow.innerHTML = direction === 'up' ? '↑' : '↓';
+
+        // 添加动画样式
+        document.head.insertAdjacentHTML('beforeend', `
+            <style>
+                .data-flow {
+                    position: absolute;
+                    font-size: 1.2rem;
+                    font-weight: bold;
+                    animation: flow 1s ease-out;
+                    opacity: 0;
+                    z-index: 10;
+                }
+                .data-flow.up {
+                    color: ${chartColors.positive};
+                    bottom: -20px;
+                }
+                .data-flow.down {
+                    color: ${chartColors.negative};
+                    top: -20px;
+                }
+                @keyframes flow {
+                    0% { transform: translateY(0); opacity: 1; }
+                    100% { transform: translateY(${direction === 'up' ? '-30px' : '30px'}); opacity: 0; }
+                }
+            </style>
+        `);
+
+        element.style.position = 'relative';
+        element.appendChild(flow);
+
+        // 动画结束后移除元素
+        setTimeout(() => flow.remove(), 1000);
+    }
+
+    // 增强的数字变化动画
+    function animateNumberChange(element, newValue, previousValue) {
+        if (newValue === previousValue || isFirstLoad) return;
+
+        const change = newValue - previousValue;
+        const direction = change > 0 ? 'up' : 'down';
+
+        // 添加流动画
+        animateDataFlow(element, direction);
+
+        // 添加脉冲效果
+        element.classList.add('pulse');
+        setTimeout(() => element.classList.remove('pulse'), 1000);
+
+        // 添加临时高亮样式
+        element.classList.add(direction === 'up' ? 'highlight-up' : 'highlight-down');
+        setTimeout(() => {
+            element.classList.remove('highlight-up', 'highlight-down');
+        }, 1500);
+    }
+
+    // 更新全国统计数据
+    function updateNationalStats(national) {
+        const casesEl = document.getElementById('national-cases');
+        const deathsEl = document.getElementById('national-deaths');
+
+        const prevCases = previousData ? previousData.national.total_cases : 0;
+        const prevDeaths = previousData ? previousData.national.total_deaths : 0;
+
+        // 动画效果
+        animateNumberChange(casesEl, national.total_cases, prevCases);
+        animateNumberChange(deathsEl, national.total_deaths, prevDeaths);
+
+        // 更新数值
+        casesEl.textContent = national.total_cases.toLocaleString();
+        deathsEl.textContent = national.total_deaths.toLocaleString();
+
+        // 更新时间和指示器
+        document.getElementById('national-cases-time').textContent = national.updated_at || '--';
+        document.getElementById('national-deaths-time').textContent = national.updated_at || '--';
+
+        // 添加动态时间显示
+        const timeEls = document.querySelectorAll('.stat-time');
+        timeEls.forEach(el => {
+            el.classList.add('time-update');
+            setTimeout(() => el.classList.remove('time-update'), 1000);
+        });
+    }
+
+    // 增强的图表更新函数
+    function updateTopCharts(topCases, topDeaths) {
+        // 确诊TOP10图表
+        const validCases = topCases.filter(item => item && item.state && item.total_cases !== undefined)
+                                .sort((a, b) => b.total_cases - a.total_cases)
+                                .slice(0, 10);
+
+        if (validCases.length > 0) {
+            // 添加图表更新指示器
+            const indicator = createUpdateIndicator('cases');
+            document.getElementById('cases-chart-indicator').appendChild(indicator);
+
+            casesChart.setOption({
+                animationDuration: 800,
+                animationEasing: 'elasticOut',
+                series: [{
+                    data: validCases.map(item => {
+                        const prevCase = previousData?.top_cases?.find(s => s.state === item.state);
+                        const change = prevCase ? item.total_cases - prevCase.total_cases : 0;
+
+                        return {
+                            value: item.total_cases,
+                            name: item.state,
+                            change: change,
+                            itemStyle: {
+                                color: change > 0 ? chartColors.positive :
+                                      change < 0 ? chartColors.negative : chartColors.neutral
+                            }
+                        };
+                    })
+                }]
+            }, true);
+
+            // 添加图表更新动画
+            casesChart.dispatchAction({
+                type: 'highlight',
+                seriesIndex: 0
+            });
+
+            setTimeout(() => {
+                indicator.remove();
+            }, 1000);
+        }
+
+        // 死亡TOP10图表
+        const validDeaths = topDeaths.filter(item => item && item.state && item.total_deaths !== undefined)
+                                    .sort((a, b) => b.total_deaths - a.total_deaths)
+                                    .slice(0, 10);
+
+        if (validDeaths.length > 0) {
+            const indicator = createUpdateIndicator('deaths');
+            document.getElementById('deaths-chart-indicator').appendChild(indicator);
+
+            deathsChart.setOption({
+                animationDuration: 800,
+                animationEasing: 'elasticOut',
+                series: [{
+                    data: validDeaths.map(item => {
+                        const prevDeath = previousData?.top_deaths?.find(s => s.state === item.state);
+                        const change = prevDeath ? item.total_deaths - prevDeath.total_deaths : 0;
+
+                        return {
+                            value: item.total_deaths,
+                            name: item.state,
+                            change: change,
+                            itemStyle: {
+                                color: change > 0 ? chartColors.positive :
+                                      change < 0 ? chartColors.negative : chartColors.neutral
+                            }
+                        };
+                    })
+                }]
+            }, true);
+
+            deathsChart.dispatchAction({
+                type: 'highlight',
+                seriesIndex: 0
+            });
+
+            setTimeout(() => {
+                indicator.remove();
+            }, 1000);
+        }
+    }
+
+    // 更新趋势图表
+    function updateTrendCharts(topStates) {
+        if (!topStates || topStates.length === 0) return;
+
+        // 添加趋势线动画
+        const addTrendLineAnimation = (chart) => {
+            chart.dispatchAction({
+                type: 'showTip',
+                seriesIndex: 0,
+                dataIndex: trendHistory.length - 1
+            });
+
+            setTimeout(() => {
+                chart.dispatchAction({
+                    type: 'hideTip'
+                });
+            }, 1500);
+        };
+
+        // 更新确诊趋势图
+        casesTrendChart.setOption({
+            animationDuration: 1000,
+            animationEasing: 'quadraticOut'
+        });
+        addTrendLineAnimation(casesTrendChart);
+
+        // 更新死亡趋势图
+        deathsTrendChart.setOption({
+            animationDuration: 1000,
+            animationEasing: 'quadraticOut'
+        });
+        addTrendLineAnimation(deathsTrendChart);
+    }
+
+    // 更新排名表
+    function updateRankTable(topCases, topDeaths) {
+        if (!topCases || !topDeaths || topCases.length === 0 || topDeaths.length === 0) return;
+
+        const indicator = createUpdateIndicator('primary');
+        document.getElementById('rank-indicator').appendChild(indicator);
+
+        // ... (保持原有排名表逻辑不变)
+
+        // 添加表格行高亮动画
+        const rows = document.querySelectorAll('#rankTable tr');
+        rows.forEach(row => {
+            row.classList.add('row-highlight');
+            setTimeout(() => row.classList.remove('row-highlight'), 1000);
+        });
+
+        setTimeout(() => {
+            indicator.remove();
+        }, 1000);
+    }
+
+    // 更新仪表板
+    function updateDashboard(data) {
+        if (!validateData(data)) return;
+
+        updateCounter++;
+        document.getElementById('updateCount').textContent = updateCounter;
+
+        // 添加计数器动画
+        const counterEl = document.getElementById('updateCount');
+        counterEl.classList.add('counter-pulse');
+        setTimeout(() => counterEl.classList.remove('counter-pulse'), 1000);
+
+        // 更新时间显示
+        const now = new Date();
+        lastUpdateTime = now;
+        document.getElementById('updateTime').textContent = now.toLocaleTimeString();
+
+        // 添加时间更新动画
+        const timeEl = document.getElementById('updateTime');
+        timeEl.classList.add('time-pulse');
+        setTimeout(() => timeEl.classList.remove('time-pulse'), 1000);
+
+        // 更新各个组件
+        updateNationalStats(data.national);
+        updateTopCharts(data.top_cases, data.top_deaths);
+        updateTrendCharts(data.top_cases.slice(0, TOP_TREND_STATES));
+        updateRankTable(data.top_cases, data.top_deaths);
+
+        // 保存当前数据用于下次比较
+        previousData = JSON.parse(JSON.stringify(data));
+        isFirstLoad = false;
+    }
+
+    // 初始化页面
+    function initPage() {
+        // 添加全局样式
+        document.head.insertAdjacentHTML('beforeend', `
+            <style>
+                /* 新增动画样式 */
+                .pulse {
+                    animation: pulse 0.5s ease-in-out;
+                }
+                @keyframes pulse {
+                    0% { transform: scale(1); }
+                    50% { transform: scale(1.05); }
+                    100% { transform: scale(1); }
+                }
+                .highlight-up {
+                    box-shadow: 0 0 10px ${chartColors.positive};
+                    background-color: rgba(231, 76, 60, 0.1);
+                }
+                .highlight-down {
+                    box-shadow: 0 0 10px ${chartColors.negative};
+                    background-color: rgba(46, 204, 113, 0.1);
+                }
+                .time-update {
+                    animation: timeUpdate 1s;
+                }
+                @keyframes timeUpdate {
+                    0% { opacity: 0.5; }
+                    50% { opacity: 1; color: ${chartColors.primary}; }
+                    100% { opacity: 1; }
+                }
+                .counter-pulse {
+                    animation: counterPulse 0.5s;
+                }
+                @keyframes counterPulse {
+                    0% { transform: scale(1); }
+                    50% { transform: scale(1.2); color: ${chartColors.primary}; }
+                    100% { transform: scale(1); }
+                }
+                .time-pulse {
+                    animation: timePulse 0.5s;
+                }
+                @keyframes timePulse {
+                    0% { opacity: 0.5; }
+                    50% { opacity: 1; color: ${chartColors.primary}; }
+                    100% { opacity: 1; }
+                }
+                .row-highlight {
+                    animation: rowHighlight 1s;
+                }
+                @keyframes rowHighlight {
+                    0% { background-color: rgba(52, 152, 219, 0.1); }
+                    100% { background-color: transparent; }
+                }
+            </style>
+        `);
+
+        function initPage() {
+    // 添加全局样式
+    document.head.insertAdjacentHTML('beforeend', `
+        <style>
+            /* 新增动画样式 */
+            .pulse {
+                animation: pulse 0.5s ease-in-out;
+            }
+            @keyframes pulse {
+                0% { transform: scale(1); }
+                50% { transform: scale(1.05); }
+                100% { transform: scale(1); }
+            }
+            .highlight-up {
+                box-shadow: 0 0 10px ${chartColors.positive};
+                background-color: rgba(231, 76, 60, 0.1);
+            }
+            .highlight-down {
+                box-shadow: 0 0 10px ${chartColors.negative};
+                background-color: rgba(46, 204, 113, 0.1);
+            }
+            .time-update {
+                animation: timeUpdate 1s;
+            }
+            @keyframes timeUpdate {
+                0% { opacity: 0.5; }
+                50% { opacity: 1; color: ${chartColors.primary}; }
+                100% { opacity: 1; }
+            }
+            .counter-pulse {
+                animation: counterPulse 0.5s;
+            }
+            @keyframes counterPulse {
+                0% { transform: scale(1); }
+                50% { transform: scale(1.2); color: ${chartColors.primary}; }
+                100% { transform: scale(1); }
+            }
+            .time-pulse {
+                animation: timePulse 0.5s;
+            }
+            @keyframes timePulse {
+                0% { opacity: 0.5; }
+                50% { opacity: 1; color: ${chartColors.primary}; }
+                100% { opacity: 1; }
+            }
+            .row-highlight {
+                animation: rowHighlight 1s;
+            }
+            @keyframes rowHighlight {
+                0% { background-color: rgba(52, 152, 219, 0.1); }
+                100% { background-color: transparent; }
+            }
+        </style>
+    `);
+
+    // 原有初始化逻辑开始
+    // ============================================
+    // 设置图表自适应
+    window.addEventListener('resize', function() {
+        casesChart.resize();
+        deathsChart.resize();
+        casesTrendChart.resize();
+        deathsTrendChart.resize();
+    });
+
+    // 设置默认图表选项
+    const defaultChartOption = {
+        animationDuration: 1000,
+        animationEasing: 'cubicOut',
+        grid: {
+            left: '3%',
+            right: '4%',
+            bottom: '15%',
+            containLabel: true
+        },
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: {
+                type: 'shadow'
+            }
+        }
+    };
+
+    casesChart.setOption(defaultChartOption);
+    deathsChart.setOption(defaultChartOption);
+    casesTrendChart.setOption(defaultChartOption);
+    deathsTrendChart.setOption(defaultChartOption);
+    // ============================================
+    // 原有初始化逻辑结束
+
+    // 初始加载数据
+    fetchData();
+
+    // 每3秒刷新一次数据
+    setInterval(fetchData, 3000);
+
+    // 每秒检查更新状态
+    setInterval(checkUpdateStatus, 1000);
+}
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', initPage);
+</script>
